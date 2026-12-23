@@ -20,6 +20,7 @@ from typing import Any, Protocol
 
 from localdive.interfaces import ModelError
 from localdive.report import describe_error
+from localdive.session.assistant import REMOTE
 from localdive.session.events import Event, EventBus
 from localdive.voice.commands import fixed_request, is_follow_up, without_echo, yes_or_no
 from localdive.voice.models import format_size
@@ -603,7 +604,7 @@ class DuplexSession:
             "response.created",
             response_id=request.response_id,
             item_id=request.item_id,
-            route=route,
+            route="answer" if route == REMOTE else route,
         )
         self._publish_state()
 
@@ -674,6 +675,8 @@ class DuplexSession:
         self._publish_state()
 
     def _remember(self, request: _Request, response: str) -> None:
+        if request.route == REMOTE:
+            return  # What the remote assistant said never becomes context for local requests.
         self._turns.append({"request": request.text, "response": response, "route": request.route})
 
     # Questions to the user.
@@ -820,12 +823,13 @@ def create_local_session(
 ) -> DuplexSession:
     """Build the session for this computer. Nothing is loaded before its start()."""
     from localdive import api
+    from localdive.session.assistant import RemoteAssistant
     from localdive.session.backend import LocalBackend
 
     runtime = api._get_runtime()
     listen, reply = config.get("listen", {}), config.get("reply", {})
     return DuplexSession(
-        backend=LocalBackend(runtime),
+        backend=LocalBackend(runtime, RemoteAssistant.from_env()),
         voice=runtime.get_voice(),
         listen_mode=listen_mode or str(listen.get("mode", "always")),
         barge_in=str(listen.get("barge_in", "auto")),

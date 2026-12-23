@@ -4,6 +4,10 @@ All notable changes to localdive are recorded here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+
+- `LOCALDIVE_ASSISTANT_SOCKET` sends requests that call Chloe or Assistente to a remote text assistant, which can only show and speak replies.
+
 ## [0.2.5] - 2026-12-19
 
 ### Added
