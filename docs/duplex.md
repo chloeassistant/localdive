@@ -117,3 +117,18 @@ localdive up --headless --listen always --voice
 Standard output contains one JSON event per line. This form is intended for local process supervision, tests and integrations. Instance control still uses its authenticated loopback-only socket.
 
 Use `--no-voice` to keep text replies and disable TTS and microphone input (unless `--listen` is also given). Use `--listen off` for typed input only. See [CLI](cli.md) and [configuration](configuration.md) for all settings.
+
+## Remote assistant (experimental)
+
+This is off by default. Set `LOCALDIVE_ASSISTANT_SOCKET` to the absolute path of a Unix socket before you run `localdive up`, and two kinds of typed or spoken request go to a text assistant behind that socket:
+
+- A request that starts with `Chloe`, `Clóe`, `Chloé`, `Cloe` or `Assistente`, such as "Assistente, quanto é 8 + 6?". A greeting (`ei`, `hey`, `oi`, `olá`, `ok`) may come first.
+- A Portuguese request that starts with `compara`, `analisa` or `investiga`, or asks what we decided ("o que decidimos ontem?"), and does not point at the screen.
+
+Everything else, including quick commands, questions about the screen and requests to type text, follows the normal local route.
+
+localdive sends one `POST http://localhost/ask`. Its JSON body is `{"text": "<the request>"}`, and localdive adds no screen, no conversation and no token. The reply is `text/plain` in UTF-8. It streams into the bar and is spoken when reply voice is on. localdive never acts on it, and later requests do not see it.
+
+If the socket is missing, the assistant hangs up, redirects, replies with anything but a `200` plain-text body, or stays silent for 60 seconds, localdive says "The remote assistant is not available." and does nothing else. Stop ends the request at once. The connection closes at once if the reply has started, and otherwise when the assistant answers or the 60 seconds pass.
+
+localdive starts no server and no tunnel, and it does not check who owns the socket. Keep the socket in a folder that only your user can write to. With speakers, the microphone can hear a spoken reply, so use headphones.

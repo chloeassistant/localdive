@@ -8,6 +8,7 @@ from collections.abc import Iterator, Sequence
 from typing import TYPE_CHECKING, Any
 
 from localdive.interfaces import Brain, ModelError, Point
+from localdive.session.assistant import REMOTE, RemoteAssistant, wants_assistant
 
 if TYPE_CHECKING:
     from localdive.session.duplex import Confirm, Emit, OnModel, Turn
@@ -24,8 +25,9 @@ _CLIP = 400
 
 
 class LocalBackend:
-    def __init__(self, runtime: Any) -> None:
+    def __init__(self, runtime: Any, assistant: RemoteAssistant | None = None) -> None:
         self.runtime = runtime
+        self.assistant = assistant
 
     def preload(self, on_model: OnModel) -> None:
         """Load what the first request needs, in that order. One server can hold all of them."""
@@ -51,6 +53,9 @@ class LocalBackend:
     def route(self, text: str, turns: Sequence[Turn]) -> str:
         from localdive import api
 
+        # Before every local parser and model. This route never acts: it only shows a reply.
+        if self.assistant is not None and wants_assistant(text):
+            return REMOTE
         return api.route(text, context_text(turns))
 
     def run(
@@ -124,6 +129,11 @@ class LocalBackend:
     def answer(
         self, text: str, route: str, turns: Sequence[Turn], cancelled: threading.Event
     ) -> Iterator[str]:
+        if route == REMOTE:
+            assert self.assistant is not None
+            # Only the request goes out: no conversation, no screen.
+            yield from self.assistant.ask(text, cancelled)
+            return
         brain = self.runtime.get_optional_brain()
         if brain is None:
             yield (
